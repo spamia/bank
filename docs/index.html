@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spamia National Bank</title>
+<style>
+  :root { --bg:#f4f6f3; --card:#fff; --ink:#17221b; --mute:#5b6b61; --brand:#1d6b45; --brand2:#124a30; --line:#dfe5e0; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1511; --card:#18211b; --ink:#e8efe9; --mute:#93a498; --brand:#3fb07a; --brand2:#2d8a5d; --line:#27342b; --bad:#ff8a80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand2); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:1.1rem; letter-spacing:.02em; }
+  main { max-width:880px; margin:0 auto; padding:20px 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h2 { margin:0 0 12px; font-size:1.05rem; }
+  label { display:block; font-size:.85rem; color:var(--mute); margin:10px 0 4px; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font:inherit; background:var(--bg); color:var(--ink); }
+  button { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; cursor:pointer; margin-top:14px; }
+  button.ghost { background:transparent; color:inherit; border:1px solid currentColor; margin:0; padding:6px 12px; }
+  button:hover { filter:brightness(1.08); }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .acct { border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; }
+  .acct.sel { outline:2px solid var(--brand); }
+  .acct .bal { font-size:1.5rem; font-weight:600; }
+  .acct small { color:var(--mute); }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  .in { color:var(--brand); } .out { color:var(--bad); }
+  .msg { margin-top:10px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--brand); }
+  .hidden { display:none; }
+  .notice { font-size:.8rem; color:var(--mute); text-align:center; margin-top:30px; }
+</style>
+</head>
+<body>
+<header><h1>🏦 Spamia National Bank</h1><div id="who"></div></header>
+<main>
+
+<section id="authView" class="card" style="max-width:420px;margin:30px auto;">
+  <h2 id="authTitle">Sign in</h2>
+  <form id="authForm">
+    <div id="nameRow" class="hidden"><label>Full name</label><input id="fullName" autocomplete="name"></div>
+    <label>Username</label><input id="username" autocomplete="username" required>
+    <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit" id="authBtn">Sign in</button>
+    <button type="button" class="ghost" id="toggleAuth" style="margin-left:8px;color:var(--mute)">Create an account</button>
+    <div class="msg" id="authMsg"></div>
+  </form>
+</section>
+
+<div id="appView" class="hidden">
+  <div class="card"><h2>Your accounts</h2><div class="row" id="accounts"></div>
+    <button id="openSavings" class="ghost" style="margin-top:14px">+ Open savings account</button></div>
+
+  <div class="card"><h2>Send money</h2>
+    <form id="sendForm">
+      <label>From</label><select id="fromAcct"></select>
+      <label>To account number</label><input id="toNum" placeholder="SP0123456789" required>
+      <label>Amount (Buckaroos)</label><input id="amt" inputmode="decimal" placeholder="25.00" required>
+      <label>Memo (optional)</label><input id="memo" maxlength="140">
+      <button type="submit">Send</button><div class="msg" id="sendMsg"></div>
+    </form></div>
+
+  <div class="card"><h2 id="histTitle">Transactions</h2>
+    <table><thead><tr><th>Date</th><th>Details</th><th style="text-align:right">Amount</th></tr></thead><tbody id="tx"></tbody></table></div>
+
+  <div class="card hidden" id="adminCard"><h2>Treasury (admin)</h2>
+    <div id="stats" class="msg"></div>
+    <form id="mintForm">
+      <label>Credit account number</label><input id="mintTo" required>
+      <label>Amount (Buckaroos)</label><input id="mintAmt" inputmode="decimal" required>
+      <label>Memo</label><input id="mintMemo" value="Treasury issue">
+      <button type="submit">Issue currency</button><div class="msg" id="mintMsg"></div>
+    </form></div>
+</div>
+
+<p class="notice">Buckaroos are a virtual currency. No real money is held or moved on this site.</p>
+</main>
+
+<script src="config.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const API_BASE = (window.SPAMIA_API || '').replace(/\/+$/, '');
+let registering = false, me = null, selected = null;
+
+function getToken() { try { return sessionStorage.getItem('spamiaToken'); } catch { return null; } }
+function setToken(t) { try { t ? sessionStorage.setItem('spamiaToken', t) : sessionStorage.removeItem('spamiaToken'); } catch {} }
+
+async function api(path, method = 'GET', body) {
+  const headers = { 'Content-Type': 'application/json' };
+  const t = getToken(); if (t) headers.Authorization = 'Bearer ' + t;
+  let r;
+  try { r = await fetch(API_BASE + '/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+  catch { throw new Error("Can't reach the bank server. Is it running?"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.status = r.status; throw e; }
+  return data;
+}
+function say(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+$('toggleAuth').onclick = () => {
+  registering = !registering;
+  $('authTitle').textContent = registering ? 'Create account' : 'Sign in';
+  $('authBtn').textContent = registering ? 'Register' : 'Sign in';
+  $('toggleAuth').textContent = registering ? 'I have an account' : 'Create an account';
+  $('nameRow').classList.toggle('hidden', !registering);
+  $('password').autocomplete = registering ? 'new-password' : 'current-password';
+};
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api(registering ? '/register' : '/login', 'POST', { username: $('username').value, password: $('password').value, fullName: $('fullName').value });
+    setToken(r.token); $('password').value = ''; $('authMsg').textContent = ''; await load();
+  } catch (err) { say($('authMsg'), err.message); }
+};
+
+function showSignedOut(msg) {
+  $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); $('who').textContent = '';
+  if (msg) say($('authMsg'), msg);
+}
+
+async function load() {
+  if (!getToken()) return showSignedOut();
+  try { me = await api('/me'); }
+  catch (err) { if (err.status === 401) setToken(null); return showSignedOut(err.status === 401 ? '' : err.message); }
+  $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
+  $('who').innerHTML = '';
+  const name = document.createElement('span'); name.textContent = me.fullName + ' '; $('who').append(name);
+  const out = document.createElement('button'); out.textContent = 'Sign out'; out.className = 'ghost';
+  out.onclick = async () => { try { await api('/logout', 'POST', {}); } catch {} setToken(null); me = null; load(); }; $('who').append(out);
+  renderAccounts();
+  if (me.isAdmin) { $('adminCard').classList.remove('hidden'); const s = await api('/admin/stats');
+    $('stats').textContent = `${s.users} users · ${s.transactions} transactions · ${s.inCirculation} Buckaroos in circulation`; }
+}
+
+function renderAccounts() {
+  const box = $('accounts'); box.innerHTML = ''; $('fromAcct').innerHTML = '';
+  if (!selected || !me.accounts.find((a) => a.id === selected)) selected = me.accounts[0].id;
+  for (const a of me.accounts) {
+    const d = document.createElement('div'); d.className = 'acct' + (a.id === selected ? ' sel' : '');
+    const t = document.createElement('small'); t.textContent = a.type.toUpperCase() + ' · ' + a.number;
+    const b = document.createElement('div'); b.className = 'bal'; b.textContent = a.balance + ' Buckaroos';
+    d.append(t, b); d.onclick = () => { selected = a.id; renderAccounts(); }; box.append(d);
+    const o = document.createElement('option'); o.value = a.id; o.textContent = `${a.type} ${a.number} (${a.balance})`; $('fromAcct').append(o);
+  }
+  $('fromAcct').value = selected; loadTx();
+}
+
+async function loadTx() {
+  const acct = me.accounts.find((a) => a.id === selected);
+  $('histTitle').textContent = 'Transactions · ' + acct.number;
+  const rows = await api(`/accounts/${selected}/transactions`);
+  const tb = $('tx'); tb.innerHTML = '';
+  if (!rows.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 3; td.textContent = 'No transactions yet.'; }
+  for (const r of rows) {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = r.date.slice(0, 16);
+    tr.insertCell().textContent = (r.direction === 'in' ? 'From ' : 'To ') + r.counterparty + (r.memo ? ' — ' + r.memo : '');
+    const c = tr.insertCell(); c.style.textAlign = 'right'; c.className = r.direction;
+    c.textContent = (r.direction === 'in' ? '+' : '−') + r.amount;
+  }
+}
+
+$('openSavings').onclick = async () => {
+  try { me.accounts = (await api('/accounts', 'POST', { type: 'savings' })).accounts; renderAccounts(); } catch (e) { alert(e.message); }
+};
+$('sendForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api('/transfer', 'POST', { fromAccountId: Number($('fromAcct').value), toAccountNumber: $('toNum').value, amount: $('amt').value, memo: $('memo').value });
+    me.accounts = r.accounts; selected = Number($('fromAcct').value); renderAccounts();
+    say($('sendMsg'), 'Sent.', true); $('amt').value = ''; $('memo').value = '';
+  } catch (err) { say($('sendMsg'), err.message); }
+};
+$('mintForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('/admin/mint', 'POST', { toAccountNumber: $('mintTo').value, amount: $('mintAmt').value, memo: $('mintMemo').value });
+    say($('mintMsg'), 'Issued.', true); await load(); } catch (err) { say($('mintMsg'), err.message); }
+};
+load();
+</script>
+</body>
+</html>

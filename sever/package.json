@@ -1,0 +1,16 @@
+{
+  "name": "spamia-national-bank",
+  "version": "1.0.0",
+  "description": "Ledger-based banking app for the Spamian virtual currency (SPM)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.0.0",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^7.1.0"
+  }
+}
