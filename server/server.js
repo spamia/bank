@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 const SESSION_HOURS = 8;
 // Web pages allowed to talk to this server. Add your GitHub Pages address here.
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ||
-  'https://8493834.github.io,http://localhost:3000,http://127.0.0.1:3000')
+  'https://8493834.github.io,http://localhost:3000,http://127.0.0.1:3000, spamia.github.io')
   .split(',').map((s) => s.trim()).filter(Boolean);
 // Inside a GitHub Codespace, also allow the page when it is opened from the forwarded port.
 if (process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) {
