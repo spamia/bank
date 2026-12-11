@@ -1,1 +1,1 @@
-window.SPAMIA_API = "http://localhost:3000";
+window.SPAMIA_API = "https://crispy-spork-wr9gjrj6vj4j3v47g-3000.app.github.dev";
