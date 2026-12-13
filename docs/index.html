@@ -4,85 +4,277 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spamia National Bank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f4f6f3; --card:#fff; --ink:#17221b; --mute:#5b6b61; --brand:#1d6b45; --brand2:#124a30; --line:#dfe5e0; --bad:#b3261e; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1511; --card:#18211b; --ink:#e8efe9; --mute:#93a498; --brand:#3fb07a; --brand2:#2d8a5d; --line:#27342b; --bad:#ff8a80; } }
+  :root {
+    --paper:#EEF1E9; --panel:#F8F9F4; --ink:#17294A; --mute:#566579; --line:#CBD3C6;
+    --in:#17704A; --out:#A9332C; --focus:#2F6FDE; --btn:#17294A; --btn-text:#F3F5EE;
+    --display:"Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+    --body:"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serial:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#0D1729; --panel:#14233D; --ink:#E7ECE2; --mute:#97A6BC; --line:#27395C;
+            --in:#5FCB9A; --out:#FF8F86; --focus:#8DB4FF; --btn:#E7ECE2; --btn-text:#0D1729; }
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:var(--brand2); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
-  header h1 { margin:0; font-size:1.1rem; letter-spacing:.02em; }
-  main { max-width:880px; margin:0 auto; padding:20px 16px 60px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
-  h2 { margin:0 0 12px; font-size:1.05rem; }
-  label { display:block; font-size:.85rem; color:var(--mute); margin:10px 0 4px; }
-  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font:inherit; background:var(--bg); color:var(--ink); }
-  button { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; cursor:pointer; margin-top:14px; }
-  button.ghost { background:transparent; color:inherit; border:1px solid currentColor; margin:0; padding:6px 12px; }
-  button:hover { filter:brightness(1.08); }
-  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
-  .acct { border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; }
-  .acct.sel { outline:2px solid var(--brand); }
-  .acct .bal { font-size:1.5rem; font-weight:600; }
-  .acct small { color:var(--mute); }
-  table { width:100%; border-collapse:collapse; font-size:.92rem; }
-  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
-  .in { color:var(--brand); } .out { color:var(--bad); }
-  .msg { margin-top:10px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--brand); }
-  .hidden { display:none; }
-  .notice { font-size:.8rem; color:var(--mute); text-align:center; margin-top:30px; }
+  [hidden], .hidden { display:none !important; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:400 1rem/1.55 var(--body); }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+
+  /* Letterhead */
+  .letterhead { display:flex; align-items:center; justify-content:space-between; gap:16px; max-width:1040px; margin:0 auto; padding:18px 16px; }
+  .brand { display:flex; align-items:center; gap:12px; font:700 1.35rem/1 var(--display); letter-spacing:.01em; }
+  .brand svg { width:34px; height:34px; color:var(--ink); }
+  .who { display:flex; align-items:center; gap:12px; font-size:.95rem; }
+
+  main { max-width:1040px; margin:0 auto; padding:8px 16px 72px; }
+  h1, h2 { font-family:var(--display); font-weight:700; margin:0; letter-spacing:.005em; }
+  h2 { font-size:1.4rem; margin-bottom:14px; }
+  p { margin:0 0 12px; }
+  .muted { color:var(--mute); }
+
+  /* Buttons and links */
+  button { font:inherit; cursor:pointer; }
+  .btn { background:var(--btn); color:var(--btn-text); border:0; border-radius:8px; padding:11px 20px; font-weight:600; margin-top:16px; }
+  .btn:hover { filter:brightness(1.12); }
+  .link { background:none; border:0; padding:4px 0; color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
+  .quiet { background:none; border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:7px 14px; white-space:nowrap; }
+  @media (max-width:520px) { .letterhead { flex-wrap:wrap; } .brand { font-size:1.15rem; } .who { width:100%; justify-content:space-between; } }
+  .quiet:hover { border-color:var(--ink); }
+
+  /* Forms */
+  label { display:block; font-size:.88rem; font-weight:500; color:var(--mute); margin:14px 0 5px; }
+  input, select { width:100%; padding:11px 12px; font:inherit; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:8px; }
+  input:hover, select:hover { border-color:var(--mute); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .msg { min-height:1.4em; margin-top:12px; font-size:.92rem; }
+  .msg.err { color:var(--out); } .msg.ok { color:var(--in); }
+  .links { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:14px; }
+
+  /* Sign-in screen */
+  .auth { display:grid; gap:36px; align-items:center; padding-top:16px; }
+  @media (min-width:860px) { .auth { grid-template-columns:1.15fr 1fr; gap:56px; padding-top:40px; } }
+  .auth .lede { font-size:1.05rem; max-width:44ch; margin-top:22px; }
+  .auth h1 { font-size:1.6rem; margin-bottom:4px; }
+
+  /* Banknotes: the one expressive element */
+  .note { --np:#D8E6E0; --ni:#17505E; position:relative; display:block; width:100%; aspect-ratio:2/1; padding:0; border:0; border-radius:10px;
+          background:var(--np); color:var(--ni); text-align:left; overflow:hidden; box-shadow:0 0 0 1px color-mix(in srgb, var(--ni) 40%, transparent); }
+  .note.savings { --np:#E6DAE5; --ni:#59305F; }
+  .note.business { --np:#E9E1C9; --ni:#5A4310; }
+  .note.hero { --np:#DCE6D5; --ni:#1A4D3A; max-width:560px; box-shadow:0 0 0 1px color-mix(in srgb, var(--ni) 40%, transparent), 0 18px 40px -22px rgba(10,20,40,.55); }
+  button.note { cursor:pointer; transition:transform .18s ease, box-shadow .18s ease; }
+  .note > svg { position:absolute; inset:0; width:100%; height:100%; }
+  .note::after { content:""; position:absolute; inset:8px; border:1px solid color-mix(in srgb, var(--ni) 45%, transparent); border-radius:5px; pointer-events:none; }
+  .note .serial { position:absolute; left:20px; top:18px; font:500 .78rem/1 var(--serial); letter-spacing:.1em; }
+  .note .kind { position:absolute; left:20px; right:20px; top:38px; font:600 .92rem/1.2 var(--body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 0 6px var(--np); }
+  .note .amt { position:absolute; left:20px; right:20px; bottom:14px; text-align:right; font:700 2.3rem/1 var(--display); text-shadow:0 0 8px var(--np), 0 0 2px var(--np); }
+  .note .amt small { display:block; font:500 .74rem/1.3 var(--body); text-align:right; }
+  button.note[aria-pressed="true"] { transform:translateY(-4px); box-shadow:0 0 0 3px var(--paper), 0 0 0 5px var(--ink), 0 14px 26px -16px rgba(10,20,40,.6); }
+  .note.hero .title { position:absolute; left:28px; top:50%; transform:translateY(-50%); font:700 clamp(1.5rem, 4.6vw, 2.3rem)/1.05 var(--display); text-shadow:0 0 10px var(--np), 0 0 3px var(--np); max-width:60%; }
+  .note.hero .amt { font-size:clamp(2.4rem, 8vw, 3.6rem); right:26px; bottom:14px; }
+  .biz-form { margin-top:14px; }
+  .biz-form .row-btns { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .hint { font-size:.88rem; color:var(--mute); margin:8px 0 0; }
+
+  .notes { display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:20px; padding:6px 4px 10px; }
+  .notes.dealing .note { animation:deal .55s cubic-bezier(.2,.7,.2,1) backwards; }
+  .notes.dealing .note:nth-child(2) { animation-delay:.09s; } .notes.dealing .note:nth-child(3) { animation-delay:.18s; }
+  .notes.dealing .note:nth-child(4) { animation-delay:.27s; } .notes.dealing .note:nth-child(5) { animation-delay:.36s; }
+  @keyframes deal { from { opacity:0; transform:translateY(18px) rotate(-1.8deg); } }
+  @media (prefers-reduced-motion: reduce) { .notes.dealing .note { animation:none; } button.note { transition:none; } }
+
+  /* Signed-in layout */
+  section.block { margin-top:30px; }
+  .head-row { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+  .head-row h2 { margin:0; }
+  .two { display:grid; grid-template-columns:minmax(0, 1fr); gap:22px; margin-top:34px; }
+  @media (min-width:860px) { .two { grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); align-items:start; } }
+  select { text-overflow:ellipsis; }
+
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  th { text-align:left; font-weight:500; color:var(--mute); padding:0 6px 8px; border-bottom:1px solid var(--ink); }
+  td { padding:11px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.when { color:var(--mute); white-space:nowrap; }
+  td.sum, th.sum { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .in { color:var(--in); } .out { color:var(--out); }
+  .empty { color:var(--mute); padding:22px 0 6px; }
+  @media (max-width:560px) {
+    table, tbody { display:block; } thead { display:none; }
+    tr { display:grid; grid-template-columns:1fr auto; padding:8px 0; border-bottom:1px solid var(--line); }
+    td { border-bottom:0; padding:2px 6px; }
+    td.when { grid-column:1; grid-row:1; font-size:.86rem; } td.sum { grid-column:2; grid-row:1; font-size:.86rem; padding-right:0; }
+    td:nth-child(2) { grid-column:1 / -1; grid-row:2; } td.empty { grid-column:1 / -1; }
+  }
+  .serial-txt { font-family:var(--serial); font-size:.88em; letter-spacing:.04em; }
+
+  details.panel { margin-top:22px; }
+  details.panel > summary { cursor:pointer; font:700 1.15rem var(--display); list-style:none; }
+  details.panel > summary::-webkit-details-marker { display:none; }
+  details.panel > summary::after { content:"+"; float:right; font-family:var(--body); font-weight:400; }
+  details.panel[open] > summary::after { content:"\2212"; }
+  details.panel[open] > summary { margin-bottom:6px; }
+  .code { display:inline-block; margin-top:8px; padding:10px 16px; border:1px dashed var(--ink); border-radius:8px; font:600 1.5rem var(--serial); letter-spacing:.12em; }
+  .stat { margin:0 0 4px; }
+
+  .notice { max-width:1040px; margin:0 auto; padding:0 16px 40px; font-size:.84rem; color:var(--mute); }
 </style>
 </head>
 <body>
-<header><h1>🏦 Spamia National Bank</h1><div id="who"></div></header>
+<header class="letterhead">
+  <div class="brand"><span id="mark" aria-hidden="true"></span>Spamia National Bank</div>
+  <div class="who" id="who"></div>
+</header>
+
 <main>
+  <!-- Signed out -->
+  <section id="authView" class="auth">
+    <div>
+      <div class="note hero" id="heroNote" aria-hidden="true">
+        <div class="title">Spamia<br>National Bank</div>
+        <div class="serial">SP 0000 0001</div>
+        <div class="amt">100<small>Buckaroos</small></div>
+      </div>
+      <p class="lede">Buckaroos are the money of Spamia. Open an account, then send Buckaroos to anyone who has an account number.</p>
+    </div>
 
-<section id="authView" class="card" style="max-width:420px;margin:30px auto;">
-  <h2 id="authTitle">Sign in</h2>
-  <form id="authForm">
-    <div id="nameRow" class="hidden"><label>Full name</label><input id="fullName" autocomplete="name"></div>
-    <label>Username</label><input id="username" autocomplete="username" required>
-    <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
-    <button type="submit" id="authBtn">Sign in</button>
-    <button type="button" class="ghost" id="toggleAuth" style="margin-left:8px;color:var(--mute)">Create an account</button>
-    <div class="msg" id="authMsg"></div>
-  </form>
-</section>
+    <form id="authForm" class="panel" autocomplete="on">
+      <h1 id="authTitle">Sign in</h1>
+      <p class="muted" id="authHelp" hidden></p>
+      <div id="nameRow" hidden><label for="fullName">Full name</label><input id="fullName" autocomplete="name"></div>
+      <label for="username">Username</label><input id="username" autocomplete="username" required>
+      <div id="passRow"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <div id="codeRow" hidden><label for="code">Reset code</label><input id="code" placeholder="ABCDE-FGHJK" autocomplete="off" spellcheck="false"></div>
+      <div id="newRow" hidden><label for="newPass">New password (10 characters or more)</label><input id="newPass" type="password" autocomplete="new-password"></div>
+      <button class="btn" type="submit" id="authBtn">Sign in</button>
+      <div class="msg" id="authMsg" role="status" aria-live="polite"></div>
+      <div class="links">
+        <button type="button" class="link" id="toRegister">Create an account</button>
+        <button type="button" class="link" id="toReset">Forgot your password?</button>
+        <button type="button" class="link" id="toSignin" hidden>Back to sign in</button>
+      </div>
+    </form>
+  </section>
 
-<div id="appView" class="hidden">
-  <div class="card"><h2>Your accounts</h2><div class="row" id="accounts"></div>
-    <button id="openSavings" class="ghost" style="margin-top:14px">+ Open savings account</button></div>
+  <!-- Signed in -->
+  <div id="appView" hidden>
+    <section class="block">
+      <div class="head-row"><h2>Your accounts</h2>
+        <span style="display:flex;gap:10px;flex-wrap:wrap"><button id="openSavings" class="quiet" type="button">Open a savings account</button><button id="openBusiness" class="quiet" type="button">Open a business account</button></span></div>
+      <form id="bizForm" class="panel biz-form" hidden>
+        <h2 style="font-size:1.15rem;margin-bottom:4px">Open a business account</h2>
+        <p class="muted" style="margin-bottom:0">Your business gets its own Spamia Business Banking Number (SBBN). Others pay it by typing that number.</p>
+        <label for="bizName">Business name</label><input id="bizName" maxlength="60" autocomplete="off" required>
+        <div class="row-btns"><button class="btn" type="submit">Open business account</button><button class="link" type="button" id="bizCancel" style="margin-top:16px">Cancel</button></div>
+        <div class="msg" id="bizMsg" role="status" aria-live="polite"></div>
+      </form>
+      <div class="notes" id="notes"></div>
+    </section>
 
-  <div class="card"><h2>Send money</h2>
-    <form id="sendForm">
-      <label>From</label><select id="fromAcct"></select>
-      <label>To account number</label><input id="toNum" placeholder="SP0123456789" required>
-      <label>Amount (Buckaroos)</label><input id="amt" inputmode="decimal" placeholder="25.00" required>
-      <label>Memo (optional)</label><input id="memo" maxlength="140">
-      <button type="submit">Send</button><div class="msg" id="sendMsg"></div>
-    </form></div>
+    <div class="two">
+      <form id="sendForm" class="panel">
+        <h2>Send Buckaroos</h2>
+        <label for="fromAcct">From</label><select id="fromAcct"></select>
+        <label for="toNum">To account number</label><input id="toNum" placeholder="SP0123456789 or SBBN0123456789" autocomplete="off" required>
+        <label for="amt">Amount</label><input id="amt" inputmode="decimal" placeholder="25.00" autocomplete="off" required>
+        <label for="memo">Note for the recipient (optional)</label><input id="memo" maxlength="140" autocomplete="off">
+        <button class="btn" type="submit">Send Buckaroos</button>
+        <div class="msg" id="sendMsg" role="status" aria-live="polite"></div>
+      </form>
 
-  <div class="card"><h2 id="histTitle">Transactions</h2>
-    <table><thead><tr><th>Date</th><th>Details</th><th style="text-align:right">Amount</th></tr></thead><tbody id="tx"></tbody></table></div>
+      <div class="panel">
+        <h2 id="histTitle">Activity</h2>
+        <table>
+          <thead><tr><th>When</th><th>Details</th><th class="sum">Buckaroos</th></tr></thead>
+          <tbody id="tx"></tbody>
+        </table>
+      </div>
+    </div>
 
-  <div class="card hidden" id="adminCard"><h2>Treasury (admin)</h2>
-    <div id="stats" class="msg"></div>
-    <form id="mintForm">
-      <label>Credit account number</label><input id="mintTo" required>
-      <label>Amount (Buckaroos)</label><input id="mintAmt" inputmode="decimal" required>
-      <label>Memo</label><input id="mintMemo" value="Treasury issue">
-      <button type="submit">Issue currency</button><div class="msg" id="mintMsg"></div>
-    </form></div>
-</div>
+    <details class="panel">
+      <summary>Change your password</summary>
+      <form id="pwForm">
+        <label for="curPass">Current password</label><input id="curPass" type="password" autocomplete="current-password" required>
+        <label for="nextPass">New password (10 characters or more)</label><input id="nextPass" type="password" autocomplete="new-password" required>
+        <button class="btn" type="submit">Change password</button>
+        <div class="msg" id="pwMsg" role="status" aria-live="polite"></div>
+      </form>
+    </details>
+
+    <details class="panel" id="adminCard" hidden>
+      <summary>Treasury</summary>
+      <p class="stat muted" id="stats"></p>
+      <form id="mintForm">
+        <h2 style="font-size:1.1rem;margin-top:18px">Issue Buckaroos</h2>
+        <label for="mintTo">Account number</label><input id="mintTo" autocomplete="off" required>
+        <label for="mintAmt">Amount</label><input id="mintAmt" inputmode="decimal" autocomplete="off" required>
+        <p class="hint" id="mintHint"></p>
+        <button class="quiet" type="button" id="mintMax" style="margin-top:10px">Fill in 900 trillion</button>
+        <label for="mintMemo">Note</label><input id="mintMemo" value="Treasury issue">
+        <button class="btn" type="submit">Issue Buckaroos</button>
+        <div class="msg" id="mintMsg" role="status" aria-live="polite"></div>
+      </form>
+      <form id="resetForm">
+        <h2 style="font-size:1.1rem;margin-top:22px">Reset a customer's password</h2>
+        <p class="muted">Create a one-time code and give it to the customer. It works once and expires after 30 minutes.</p>
+        <label for="resetUser">Customer's username</label><input id="resetUser" autocomplete="off" required>
+        <button class="btn" type="submit">Create reset code</button>
+        <div class="msg" id="resetMsg" role="status" aria-live="polite"></div>
+        <div id="resetOut"></div>
+      </form>
+    </details>
+  </div>
+</main>
 
 <p class="notice">Buckaroos are a virtual currency. No real money is held or moved on this site.</p>
-</main>
 
 <script src="config.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const API_BASE = (window.SPAMIA_API || '').replace(/\/+$/, '');
-let registering = false, me = null, selected = null;
+let mode = 'signin', me = null, selected = null, dealNext = false, limits = null;
+// Group digits with commas. Works on the server's exact text, so big numbers never pass through a JS number.
+const fmt = (s) => { const [w, f] = String(s).split('.'); return w.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (f ? '.' + f : ''); };
+const kindLabel = (a) => a.type === 'business' ? (a.businessName || 'Business account') : a.type === 'savings' ? 'Savings account' : 'Checking account';
+const kindShort = (a) => a.type === 'business' ? 'Business' : a.type === 'savings' ? 'Savings' : 'Checking';
 
+/* ---------- guilloche: woven line patterns, unique per seed ---------- */
+function hash32(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let a = seed; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const f1 = (n) => n.toFixed(1);
+function rosette(cx, cy, r0, amp, k, n, steps = 96) {
+  let d = '';
+  for (let j = 0; j < n; j++) {
+    const ph = j * 2 * Math.PI / n;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps * 2 * Math.PI, r = r0 + amp * Math.sin(k * t + ph);
+      d += (s ? 'L' : 'M') + f1(cx + r * Math.cos(t)) + ',' + f1(cy + r * Math.sin(t));
+    }
+    d += 'Z';
+  }
+  return d;
+}
+function guilloche(seedText) {
+  const rand = rng(hash32(seedText));
+  let waves = '';
+  for (let i = 0; i < 14; i++) {
+    const y0 = 8 + i * 14, a = 2 + rand() * 5, f = 0.015 + rand() * 0.03, ph = rand() * 6.28;
+    let d = '';
+    for (let x = 0; x <= 400; x += 8) d += (x ? 'L' : 'M') + x + ',' + f1(y0 + a * Math.sin(x * f * 6.28 + ph));
+    waves += `<path d="${d}"/>`;
+  }
+  const k1 = 5 + Math.floor(rand() * 5), k2 = 4 + Math.floor(rand() * 5);
+  const rose = `<path d="${rosette(300, 100, 40, 15, k1, 28)}"/><path d="${rosette(300, 100, 66, 12, k2, 24)}"/>`;
+  return `<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".6" opacity=".4">${waves}${rose}</svg>`;
+}
+function brandMark() {
+  $('mark').innerHTML = `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width=".8"><path d="${rosette(20, 20, 11, 6, 7, 14, 64)}"/><circle cx="20" cy="20" r="18.5"/></svg>`;
+}
+
+/* ---------- api ---------- */
 function getToken() { try { return sessionStorage.getItem('spamiaToken'); } catch { return null; } }
 function setToken(t) { try { t ? sessionStorage.setItem('spamiaToken', t) : sessionStorage.removeItem('spamiaToken'); } catch {} }
 
@@ -91,92 +283,178 @@ async function api(path, method = 'GET', body) {
   const t = getToken(); if (t) headers.Authorization = 'Bearer ' + t;
   let r;
   try { r = await fetch(API_BASE + '/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
-  catch { throw new Error("Can't reach the bank server. Is it running?"); }
+  catch { throw new Error("Can't reach the bank server. Start it, then try again."); }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.status = r.status; throw e; }
+  if (!r.ok) {
+    const e = new Error(data.error || 'Something went wrong. Try again.'); e.status = r.status;
+    if (r.status === 401 && t && !['/login', '/register'].includes(path)) { setToken(null); me = null; showSignedOut('Your session ended. Sign in again.'); }
+    throw e;
+  }
   return data;
 }
 function say(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
 
-$('toggleAuth').onclick = () => {
-  registering = !registering;
-  $('authTitle').textContent = registering ? 'Create account' : 'Sign in';
-  $('authBtn').textContent = registering ? 'Register' : 'Sign in';
-  $('toggleAuth').textContent = registering ? 'I have an account' : 'Create an account';
-  $('nameRow').classList.toggle('hidden', !registering);
-  $('password').autocomplete = registering ? 'new-password' : 'current-password';
-};
+/* ---------- signed-out screen ---------- */
+function setMode(m) {
+  mode = m;
+  const reg = m === 'register', rst = m === 'reset';
+  $('authTitle').textContent = reg ? 'Create an account' : rst ? 'Reset your password' : 'Sign in';
+  $('authBtn').textContent = reg ? 'Create account' : rst ? 'Set new password' : 'Sign in';
+  $('authHelp').hidden = !rst;
+  $('authHelp').textContent = 'Ask the bank admin for a reset code. It works once and expires after 30 minutes.';
+  $('nameRow').hidden = !reg; $('passRow').hidden = rst; $('codeRow').hidden = !rst; $('newRow').hidden = !rst;
+  $('password').required = !rst; $('code').required = rst; $('newPass').required = rst;
+  $('password').autocomplete = reg ? 'new-password' : 'current-password';
+  $('toRegister').hidden = m !== 'signin'; $('toReset').hidden = m !== 'signin'; $('toSignin').hidden = m === 'signin';
+  $('authMsg').textContent = '';
+}
+$('toRegister').onclick = () => setMode('register');
+$('toReset').onclick = () => setMode('reset');
+$('toSignin').onclick = () => setMode('signin');
+
 $('authForm').onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const r = await api(registering ? '/register' : '/login', 'POST', { username: $('username').value, password: $('password').value, fullName: $('fullName').value });
-    setToken(r.token); $('password').value = ''; $('authMsg').textContent = ''; await load();
+    if (mode === 'reset') {
+      await api('/reset-password', 'POST', { username: $('username').value, code: $('code').value, newPassword: $('newPass').value });
+      $('code').value = ''; $('newPass').value = ''; setMode('signin');
+      say($('authMsg'), 'Password changed. Sign in with your new password.', true);
+      return;
+    }
+    const r = await api(mode === 'register' ? '/register' : '/login', 'POST',
+      { username: $('username').value, password: $('password').value, fullName: $('fullName').value });
+    setToken(r.token); $('password').value = ''; $('authMsg').textContent = ''; dealNext = true; await load();
   } catch (err) { say($('authMsg'), err.message); }
 };
 
 function showSignedOut(msg) {
-  $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); $('who').textContent = '';
+  $('authView').hidden = false; $('appView').hidden = true; $('who').textContent = '';
   if (msg) say($('authMsg'), msg);
 }
 
+/* ---------- signed-in screen ---------- */
 async function load() {
   if (!getToken()) return showSignedOut();
   try { me = await api('/me'); }
-  catch (err) { if (err.status === 401) setToken(null); return showSignedOut(err.status === 401 ? '' : err.message); }
-  $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
-  $('who').innerHTML = '';
-  const name = document.createElement('span'); name.textContent = me.fullName + ' '; $('who').append(name);
-  const out = document.createElement('button'); out.textContent = 'Sign out'; out.className = 'ghost';
-  out.onclick = async () => { try { await api('/logout', 'POST', {}); } catch {} setToken(null); me = null; load(); }; $('who').append(out);
+  catch (err) { if (err.status !== 401) showSignedOut(err.message); return; }
+  $('authView').hidden = true; $('appView').hidden = false;
+  const who = $('who'); who.textContent = '';
+  const name = document.createElement('span'); name.textContent = me.fullName;
+  const out = document.createElement('button'); out.className = 'quiet'; out.type = 'button'; out.textContent = 'Sign out';
+  out.onclick = async () => { try { await api('/logout', 'POST', {}); } catch {} setToken(null); me = null; showSignedOut(); };
+  who.append(name, out);
   renderAccounts();
-  if (me.isAdmin) { $('adminCard').classList.remove('hidden'); const s = await api('/admin/stats');
-    $('stats').textContent = `${s.users} users · ${s.transactions} transactions · ${s.inCirculation} Buckaroos in circulation`; }
+  $('adminCard').hidden = !me.isAdmin;
+  if (me.isAdmin) {
+    try { const s = await api('/admin/stats');
+      const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+      $('stats').textContent = `${pl(s.users, 'customer')}, ${pl(s.transactions, 'transaction')}, ${fmt(s.inCirculation)} Buckaroos in circulation.`;
+      limits = s;
+      $('mintHint').textContent = `You can issue up to ${fmt(s.maxIssue.replace('.00', ''))} (900 trillion) Buckaroos at a time. Room left before the ${fmt(s.maxSupply.replace('.00', ''))} total limit: ${fmt(s.roomToIssue)}.`; } catch {}
+  }
 }
 
 function renderAccounts() {
-  const box = $('accounts'); box.innerHTML = ''; $('fromAcct').innerHTML = '';
+  const box = $('notes'); box.textContent = ''; $('fromAcct').textContent = '';
+  box.classList.toggle('dealing', dealNext); dealNext = false;
   if (!selected || !me.accounts.find((a) => a.id === selected)) selected = me.accounts[0].id;
   for (const a of me.accounts) {
-    const d = document.createElement('div'); d.className = 'acct' + (a.id === selected ? ' sel' : '');
-    const t = document.createElement('small'); t.textContent = a.type.toUpperCase() + ' · ' + a.number;
-    const b = document.createElement('div'); b.className = 'bal'; b.textContent = a.balance + ' Buckaroos';
-    d.append(t, b); d.onclick = () => { selected = a.id; renderAccounts(); }; box.append(d);
-    const o = document.createElement('option'); o.value = a.id; o.textContent = `${a.type} ${a.number} (${a.balance})`; $('fromAcct').append(o);
+    const n = document.createElement('button'); n.type = 'button';
+    n.className = 'note ' + a.type; n.setAttribute('aria-pressed', String(a.id === selected));
+    n.setAttribute('aria-label', `${kindLabel(a)}, ${a.number}, ${fmt(a.balance)} Buckaroos`);
+    n.insertAdjacentHTML('afterbegin', guilloche(a.number));
+    const serial = document.createElement('span'); serial.className = 'serial'; serial.textContent = a.number;
+    const kind = document.createElement('span'); kind.className = 'kind'; kind.textContent = kindLabel(a);
+    const shown = fmt(a.balance);
+    const amt = document.createElement('span'); amt.className = 'amt'; amt.textContent = shown;
+    const len = shown.length; amt.style.fontSize = (len <= 9 ? 2.3 : len <= 12 ? 1.7 : len <= 15 ? 1.35 : len <= 18 ? 1.1 : 0.95) + 'rem';
+    const unit = document.createElement('small'); unit.textContent = 'Buckaroos'; amt.append(unit);
+    n.append(serial, kind, amt);
+    n.onclick = () => { selected = a.id; renderAccounts(); };
+    box.append(n);
+    const o = document.createElement('option'); o.value = a.id;
+    o.textContent = `${kindShort(a)} ${a.type === 'business' ? a.businessName + ' ' : ''}${a.number} (${fmt(a.balance)})`; $('fromAcct').append(o);
   }
   $('fromAcct').value = selected; loadTx();
 }
 
+const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 async function loadTx() {
   const acct = me.accounts.find((a) => a.id === selected);
-  $('histTitle').textContent = 'Transactions · ' + acct.number;
-  const rows = await api(`/accounts/${selected}/transactions`);
-  const tb = $('tx'); tb.innerHTML = '';
-  if (!rows.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 3; td.textContent = 'No transactions yet.'; }
+  $('histTitle').textContent = 'Activity on ' + acct.number;
+  let rows = [];
+  try { rows = await api(`/accounts/${selected}/transactions`); } catch { return; }
+  const tb = $('tx'); tb.textContent = '';
+  if (!rows.length) {
+    const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 3; td.className = 'empty';
+    td.textContent = 'Nothing here yet. Buckaroos you send or receive will show up on this list.'; return;
+  }
   for (const r of rows) {
     const tr = tb.insertRow();
-    tr.insertCell().textContent = r.date.slice(0, 16);
-    tr.insertCell().textContent = (r.direction === 'in' ? 'From ' : 'To ') + r.counterparty + (r.memo ? ' — ' + r.memo : '');
-    const c = tr.insertCell(); c.style.textAlign = 'right'; c.className = r.direction;
-    c.textContent = (r.direction === 'in' ? '+' : '−') + r.amount;
+    const w = tr.insertCell(); w.className = 'when'; w.textContent = when(r.date);
+    const d = tr.insertCell();
+    const isTreasury = r.counterparty === 'SP-TREASURY';
+    const strong = document.createElement('span');
+    strong.className = (isTreasury || r.counterpartyName) ? '' : 'serial-txt';
+    strong.textContent = isTreasury ? 'Spamia Treasury' : (r.counterpartyName || r.counterparty);
+    d.append((r.direction === 'in' ? 'From ' : 'To '), strong);
+    if (r.counterpartyName) { const n = document.createElement('div'); n.className = 'muted serial-txt'; n.textContent = r.counterparty; d.append(n); }
+    if (r.memo) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = r.memo; d.append(m); }
+    const c = tr.insertCell(); c.className = 'sum ' + r.direction; c.textContent = (r.direction === 'in' ? '+' : '−') + fmt(r.amount);
   }
 }
 
 $('openSavings').onclick = async () => {
-  try { me.accounts = (await api('/accounts', 'POST', { type: 'savings' })).accounts; renderAccounts(); } catch (e) { alert(e.message); }
+  try { me.accounts = (await api('/accounts', 'POST', { type: 'savings' })).accounts; renderAccounts(); }
+  catch (e) { alert(e.message); }
 };
+$('openBusiness').onclick = () => { $('bizForm').hidden = false; $('bizMsg').textContent = ''; $('bizName').focus(); };
+$('bizCancel').onclick = () => { $('bizForm').hidden = true; $('bizName').value = ''; };
+$('bizForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api('/accounts', 'POST', { type: 'business', businessName: $('bizName').value });
+    me.accounts = r.accounts; const mine = r.accounts.filter((a) => a.type === 'business').pop(); selected = mine.id;
+    $('bizName').value = ''; $('bizForm').hidden = true; renderAccounts();
+  } catch (err) { say($('bizMsg'), err.message); }
+};
+$('mintMax').onclick = () => { $('mintAmt').value = limits ? limits.maxIssue.replace('.00', '') : '900000000000000'; $('mintAmt').focus(); };
 $('sendForm').onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const r = await api('/transfer', 'POST', { fromAccountId: Number($('fromAcct').value), toAccountNumber: $('toNum').value, amount: $('amt').value, memo: $('memo').value });
+    const sent = $('amt').value.trim(), to = $('toNum').value.trim().toUpperCase();
+    const r = await api('/transfer', 'POST', { fromAccountId: Number($('fromAcct').value), toAccountNumber: to, amount: sent, memo: $('memo').value });
     me.accounts = r.accounts; selected = Number($('fromAcct').value); renderAccounts();
-    say($('sendMsg'), 'Sent.', true); $('amt').value = ''; $('memo').value = '';
+    say($('sendMsg'), `Sent ${sent} Buckaroos to ${to}.`, true); $('amt').value = ''; $('memo').value = '';
   } catch (err) { say($('sendMsg'), err.message); }
+};
+$('pwForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api('/change-password', 'POST', { currentPassword: $('curPass').value, newPassword: $('nextPass').value });
+    $('curPass').value = ''; $('nextPass').value = ''; say($('pwMsg'), 'Password changed. Other devices have been signed out.', true);
+  } catch (err) { say($('pwMsg'), err.message); }
 };
 $('mintForm').onsubmit = async (e) => {
   e.preventDefault();
-  try { await api('/admin/mint', 'POST', { toAccountNumber: $('mintTo').value, amount: $('mintAmt').value, memo: $('mintMemo').value });
-    say($('mintMsg'), 'Issued.', true); await load(); } catch (err) { say($('mintMsg'), err.message); }
+  try {
+    await api('/admin/mint', 'POST', { toAccountNumber: $('mintTo').value, amount: $('mintAmt').value, memo: $('mintMemo').value });
+    say($('mintMsg'), `Issued ${fmt($('mintAmt').value.trim().replace(/,/g, ''))} Buckaroos to ${$('mintTo').value.trim().toUpperCase()}.`, true);
+    const keep = $('mintMsg').textContent; await load(); say($('mintMsg'), keep, true);
+  } catch (err) { say($('mintMsg'), err.message); }
 };
+$('resetForm').onsubmit = async (e) => {
+  e.preventDefault(); $('resetOut').textContent = '';
+  try {
+    const r = await api('/admin/reset-code', 'POST', { username: $('resetUser').value });
+    say($('resetMsg'), `Give this code to ${r.username}. It works once and expires in ${r.validMinutes} minutes.`, true);
+    const c = document.createElement('div'); c.className = 'code'; c.textContent = r.code; $('resetOut').append(c);
+  } catch (err) { say($('resetMsg'), err.message); }
+};
+
+brandMark();
+$('heroNote').insertAdjacentHTML('afterbegin', guilloche('SPAMIA-100'));
+setMode('signin');
 load();
 </script>
 </body>
