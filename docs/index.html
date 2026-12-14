@@ -119,6 +119,12 @@
   details.panel[open] > summary { margin-bottom:6px; }
   .code { display:inline-block; margin-top:8px; padding:10px 16px; border:1px dashed var(--ink); border-radius:8px; font:600 1.5rem var(--serial); letter-spacing:.12em; }
   .stat { margin:0 0 4px; }
+  .code.key { font-size:.9rem; letter-spacing:.02em; word-break:break-all; display:block; }
+  .list { list-style:none; margin:0; padding:0; }
+  .list li { display:flex; justify-content:space-between; align-items:center; gap:8px 14px; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--line); }
+  .list .sub { color:var(--mute); font-size:.88rem; }
+  .tag { font-size:.82rem; border:1px solid var(--line); border-radius:99px; padding:1px 10px; color:var(--mute); }
+  .tag.paid { color:var(--in); border-color:var(--in); }
 
   .notice { max-width:1040px; margin:0 auto; padding:0 16px 40px; font-size:.84rem; color:var(--mute); }
 </style>
@@ -202,6 +208,20 @@
         <button class="btn" type="submit">Change password</button>
         <div class="msg" id="pwMsg" role="status" aria-live="polite"></div>
       </form>
+    </details>
+
+    <details class="panel" id="shopCard" hidden>
+      <summary>Accept payments from your website</summary>
+      <p class="muted">Let customers pay your business account from your own website or app. Create a secret key, then follow the <a href="developers.html">developer guide</a>.</p>
+      <label for="shopAcct">Business account</label><select id="shopAcct"></select>
+      <p class="hint">Your payments address: <span class="serial-txt" id="apiAddr"></span></p>
+      <button class="btn" type="button" id="newKey">Create a secret key</button>
+      <div class="msg" id="keyMsg" role="status" aria-live="polite"></div>
+      <div id="keyOut"></div>
+      <h2 style="font-size:1.05rem;margin-top:22px">Your keys</h2>
+      <ul class="list" id="keys"></ul>
+      <h2 style="font-size:1.05rem;margin-top:22px">Recent payments</h2>
+      <ul class="list" id="shopPays"></ul>
     </details>
 
     <details class="panel" id="adminCard" hidden>
@@ -343,7 +363,7 @@ async function load() {
   const out = document.createElement('button'); out.className = 'quiet'; out.type = 'button'; out.textContent = 'Sign out';
   out.onclick = async () => { try { await api('/logout', 'POST', {}); } catch {} setToken(null); me = null; showSignedOut(); };
   who.append(name, out);
-  renderAccounts();
+  renderAccounts(); refreshShop();
   $('adminCard').hidden = !me.isAdmin;
   if (me.isAdmin) {
     try { const s = await api('/admin/stats');
@@ -415,7 +435,7 @@ $('bizForm').onsubmit = async (e) => {
   try {
     const r = await api('/accounts', 'POST', { type: 'business', businessName: $('bizName').value });
     me.accounts = r.accounts; const mine = r.accounts.filter((a) => a.type === 'business').pop(); selected = mine.id;
-    $('bizName').value = ''; $('bizForm').hidden = true; renderAccounts();
+    $('bizName').value = ''; $('bizForm').hidden = true; renderAccounts(); refreshShop();
   } catch (err) { say($('bizMsg'), err.message); }
 };
 $('mintMax').onclick = () => { $('mintAmt').value = limits ? limits.maxIssue.replace('.00', '') : '900000000000000'; $('mintAmt').focus(); };
@@ -450,6 +470,64 @@ $('resetForm').onsubmit = async (e) => {
     say($('resetMsg'), `Give this code to ${r.username}. It works once and expires in ${r.validMinutes} minutes.`, true);
     const c = document.createElement('div'); c.className = 'code'; c.textContent = r.code; $('resetOut').append(c);
   } catch (err) { say($('resetMsg'), err.message); }
+};
+
+/* ---------- accept payments: keys and payments for business owners ---------- */
+function refreshShop() {
+  const biz = me.accounts.filter((a) => a.type === 'business');
+  $('shopCard').hidden = biz.length === 0;
+  if (!biz.length) return;
+  const sel = $('shopAcct'), keep = sel.value; sel.textContent = '';
+  for (const a of biz) { const o = document.createElement('option'); o.value = a.id; o.textContent = `${a.businessName} (${a.number})`; sel.append(o); }
+  if (keep && biz.some((a) => String(a.id) === keep)) sel.value = keep;
+  $('apiAddr').textContent = (API_BASE || location.origin) + '/api/v1/payments';
+  loadShop();
+}
+function li(...kids) { const e = document.createElement('li'); e.append(...kids); return e; }
+function span(text, cls) { const e = document.createElement('span'); if (cls) e.className = cls; e.textContent = text; return e; }
+async function loadShop() {
+  const id = $('shopAcct').value; if (!id) return;
+  try {
+    const [keys, pays] = await Promise.all([api(`/business/${id}/keys`), api(`/business/${id}/payments`)]);
+    const kl = $('keys'); kl.textContent = '';
+    if (!keys.length) kl.append(li(span('No keys yet.', 'sub')));
+    for (const k of keys) {
+      const left = document.createElement('div');
+      left.append(span('Key ending in ' + k.last4), document.createElement('br'), span('Created ' + when(k.createdAt.replace('T', ' ').replace('Z', '')), 'sub'));
+      let right;
+      if (k.revokedAt) right = span('Revoked', 'tag');
+      else {
+        right = document.createElement('button'); right.type = 'button'; right.className = 'quiet'; right.textContent = 'Revoke';
+        right.onclick = async () => {
+          if (!confirm('Revoke the key ending in ' + k.last4 + '? Websites using it will stop working.')) return;
+          try { await api(`/business/${id}/keys/${k.id}/revoke`, 'POST', {}); loadShop(); } catch (e) { say($('keyMsg'), e.message); }
+        };
+      }
+      kl.append(li(left, right));
+    }
+    const pl = $('shopPays'); pl.textContent = '';
+    if (!pays.length) pl.append(li(span('No payments yet. They show up here when a customer starts one.', 'sub')));
+    for (const p of pays) {
+      const left = document.createElement('div');
+      left.append(span(p.description), document.createElement('br'), span((p.reference ? p.reference + '. ' : '') + when(p.createdAt.replace('T', ' ').replace('Z', '')), 'sub'));
+      const right = document.createElement('div'); right.style.textAlign = 'right';
+      right.append(span(fmt(p.amount) + ' '), span(p.status, 'tag' + (p.status === 'paid' ? ' paid' : '')));
+      pl.append(li(left, right));
+    }
+  } catch (e) { say($('keyMsg'), e.message); }
+}
+$('shopAcct').onchange = () => { $('keyOut').textContent = ''; $('keyMsg').textContent = ''; loadShop(); };
+$('newKey').onclick = async () => {
+  $('keyOut').textContent = '';
+  try {
+    const r = await api(`/business/${$('shopAcct').value}/keys`, 'POST', {});
+    say($('keyMsg'), 'Copy this key now. For your safety it is shown only once.', true);
+    const c = document.createElement('code'); c.className = 'code key'; c.textContent = r.key;
+    const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'quiet'; copy.style.marginTop = '10px'; copy.textContent = 'Copy key';
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(r.key); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select the key and copy it by hand'; } };
+    $('keyOut').append(c, document.createElement('br'), copy);
+    loadShop();
+  } catch (e) { say($('keyMsg'), e.message); }
 };
 
 brandMark();

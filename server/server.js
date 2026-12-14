@@ -362,6 +362,197 @@ app.get('/api/admin/stats', auth, admin, (req, res) => {
   });
 });
 
+// ---------- accept payments: merchant API ----------
+// A business owner creates a secret key. Their website calls POST /api/v1/payments to start a payment,
+// sends the customer to the returned payUrl, the customer signs in and approves, and the money moves
+// from the customer's account to the business account. The website then checks GET /api/v1/payments/:id.
+const CHECKOUT_BASE_URL = process.env.CHECKOUT_BASE_URL || 'https://spamia.github.io/bank/pay.html';
+const PAYMENT_MINUTES = 30;
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS api_keys (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  key_hash TEXT UNIQUE NOT NULL,
+  last4 TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  revoked_at TEXT
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  description TEXT NOT NULL,
+  reference TEXT NOT NULL DEFAULT '',
+  return_url TEXT NOT NULL,
+  cancel_url TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at INTEGER NOT NULL,
+  paid_at TEXT,
+  payer_user_id INTEGER,
+  transaction_id INTEGER
+);
+`);
+
+class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const sendError = (res, e) => (e instanceof HttpError
+  ? res.status(e.status).json({ error: e.message })
+  : (console.error(e), res.status(500).json({ error: 'Something went wrong on the bank server' })));
+
+// Web addresses the customer is sent back to. https only (http is fine for localhost testing).
+function cleanUrl(v, required) {
+  const raw = String(v || '').trim();
+  if (!raw) return required ? null : '';
+  if (raw.length > 500) return null;
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  if (!(u.protocol === 'https:' || (u.protocol === 'http:' && local))) return null;
+  if (u.username || u.password) return null;
+  return u.toString();
+}
+function redirectWith(url, params) {
+  const u = new URL(url);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  return u.toString();
+}
+
+const readPayment = db.prepare(`SELECT p.*, a.business_name, a.number AS account_number
+  FROM payments p JOIN accounts a ON a.id = p.account_id WHERE p.id = ?`).safeIntegers();
+function getPayment(id) {
+  db.prepare("UPDATE payments SET status = 'expired' WHERE id = ? AND status = 'pending' AND expires_at < ?").run(id, Date.now());
+  return readPayment.get(id);
+}
+const isoFromDb = (s) => (s ? s.replace(' ', 'T') + 'Z' : null);
+function paymentJson(p) {
+  return {
+    id: p.id, status: p.status, amount: money(p.amount), currency: 'Buckaroos',
+    description: p.description, reference: p.reference, business: p.business_name,
+    payUrl: `${CHECKOUT_BASE_URL}?id=${p.id}`,
+    createdAt: isoFromDb(p.created_at), expiresAt: new Date(Number(p.expires_at)).toISOString(),
+    paidAt: isoFromDb(p.paid_at), transactionId: p.transaction_id == null ? null : Number(p.transaction_id)
+  };
+}
+
+const merchantLimiter = rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false });
+const payLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+
+function merchantAuth(req, res, next) {
+  const m = /^Bearer (sk_[a-f0-9]{48})$/.exec(req.headers.authorization || '');
+  if (!m) return res.status(401).json({ error: 'Send your secret key as: Authorization: Bearer sk_...' });
+  const row = db.prepare(`SELECT k.id AS key_id, a.id AS account_id, a.business_name
+    FROM api_keys k JOIN accounts a ON a.id = k.account_id
+    WHERE k.key_hash = ? AND k.revoked_at IS NULL AND a.type = 'business'`).get(sha(m[1]));
+  if (!row) return res.status(401).json({ error: 'That secret key is not valid' });
+  req.merchant = row;
+  next();
+}
+
+// Merchant: start a payment
+app.post('/api/v1/payments', merchantLimiter, merchantAuth, (req, res) => {
+  const amount = parseAmount(req.body.amount);
+  if (!amount) return res.status(400).json({ error: 'amount must be text like "25.00" (0.01 or more, at most 2 decimals)' });
+  const description = String(req.body.description || '').trim().slice(0, 140);
+  if (!description) return res.status(400).json({ error: 'description is required (what the customer is paying for)' });
+  const reference = String(req.body.reference || '').trim().slice(0, 100);
+  const returnUrl = cleanUrl(req.body.returnUrl, true);
+  if (!returnUrl) return res.status(400).json({ error: 'returnUrl must be an https address (http is allowed only for localhost)' });
+  const cancelUrl = cleanUrl(req.body.cancelUrl, false);
+  if (cancelUrl === null) return res.status(400).json({ error: 'cancelUrl must be an https address (http is allowed only for localhost)' });
+  const id = 'pay_' + crypto.randomBytes(16).toString('hex');
+  db.prepare(`INSERT INTO payments (id, account_id, amount, description, reference, return_url, cancel_url, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, req.merchant.account_id, amount, description, reference, returnUrl, cancelUrl, Date.now() + PAYMENT_MINUTES * 60e3);
+  res.status(201).json(paymentJson(getPayment(id)));
+});
+
+// Merchant: check one payment (always check this, never trust the redirect alone)
+app.get('/api/v1/payments/:id', merchantLimiter, merchantAuth, (req, res) => {
+  const p = getPayment(String(req.params.id).slice(0, 60));
+  if (!p || Number(p.account_id) !== req.merchant.account_id) return res.status(404).json({ error: 'No payment with that id' });
+  res.json(paymentJson(p));
+});
+
+// Merchant: latest payments
+app.get('/api/v1/payments', merchantLimiter, merchantAuth, (req, res) => {
+  const rows = db.prepare('SELECT id FROM payments WHERE account_id = ? ORDER BY rowid DESC LIMIT 50').all(req.merchant.account_id);
+  res.json(rows.map((r) => paymentJson(getPayment(r.id))));
+});
+
+// Customer: what am I being asked to pay? (no sign-in needed to look)
+app.get('/api/v1/checkout/:id', payLimiter, (req, res) => {
+  const p = getPayment(String(req.params.id).slice(0, 60));
+  if (!p) return res.status(404).json({ error: 'This payment link is not valid' });
+  const out = {
+    id: p.id, status: p.status, amount: money(p.amount), description: p.description, reference: p.reference,
+    business: p.business_name, returnHost: new URL(p.return_url).host,
+    expiresAt: new Date(Number(p.expires_at)).toISOString(),
+    cancelRedirect: redirectWith(p.cancel_url || p.return_url, { spamia_payment: p.id, status: 'cancelled' })
+  };
+  if (p.status === 'paid') out.redirectUrl = redirectWith(p.return_url, { spamia_payment: p.id, status: 'paid' });
+  res.json(out);
+});
+
+// Customer: approve and pay from one of their own accounts
+app.post('/api/v1/checkout/:id/pay', payLimiter, auth, (req, res) => {
+  try {
+    const redirectUrl = db.transaction(() => {
+      const p = getPayment(String(req.params.id).slice(0, 60));
+      if (!p) throw new HttpError(404, 'This payment link is not valid');
+      if (p.status === 'paid') throw new HttpError(409, 'This payment has already been paid');
+      if (p.status !== 'pending') throw new HttpError(410, 'This payment link has expired. Go back to the shop and start again.');
+      const from = ownedAccount.get(Number(req.body.fromAccountId), req.user.id);
+      if (!from) throw new HttpError(400, 'Choose one of your own accounts to pay from');
+      if (from.id === p.account_id) throw new HttpError(400, 'A business cannot pay itself. Choose another account.');
+      if (from.balance < p.amount) throw new HttpError(400, 'That account does not have enough Buckaroos');
+      const memo = `${p.business_name}: ${p.description}${p.reference ? ' (ref ' + p.reference + ')' : ''}`.slice(0, 140);
+      db.prepare('UPDATE accounts SET balance = balance - ? WHERE id = ?').run(p.amount, from.id);
+      db.prepare('UPDATE accounts SET balance = balance + ? WHERE id = ?').run(p.amount, p.account_id);
+      const tx = db.prepare('INSERT INTO transactions (from_account, to_account, amount, memo) VALUES (?, ?, ?, ?)')
+        .run(from.id, p.account_id, p.amount, memo).lastInsertRowid;
+      const done = db.prepare("UPDATE payments SET status = 'paid', paid_at = datetime('now'), payer_user_id = ?, transaction_id = ? WHERE id = ? AND status = 'pending'")
+        .run(req.user.id, tx, p.id);
+      if (done.changes !== 1) throw new HttpError(409, 'This payment has already been paid');
+      return redirectWith(p.return_url, { spamia_payment: p.id, status: 'paid' });
+    })();
+    res.json({ ok: true, redirectUrl, accounts: userAccounts(req.user.id) });
+  } catch (e) { sendError(res, e); }
+});
+
+// Business owner: manage secret keys and see payments
+const ownedBusiness = (req) => db.prepare("SELECT id, business_name FROM accounts WHERE id = ? AND user_id = ? AND type = 'business'")
+  .get(Number(req.params.accountId), req.user.id);
+
+app.get('/api/business/:accountId/keys', auth, (req, res) => {
+  if (!ownedBusiness(req)) return res.status(404).json({ error: 'Business account not found' });
+  const rows = db.prepare('SELECT id, last4, created_at, revoked_at FROM api_keys WHERE account_id = ? ORDER BY id DESC').all(Number(req.params.accountId));
+  res.json(rows.map((k) => ({ id: k.id, last4: k.last4, createdAt: isoFromDb(k.created_at), revokedAt: isoFromDb(k.revoked_at) })));
+});
+
+app.post('/api/business/:accountId/keys', auth, (req, res) => {
+  if (!ownedBusiness(req)) return res.status(404).json({ error: 'Business account not found' });
+  const active = db.prepare('SELECT COUNT(*) c FROM api_keys WHERE account_id = ? AND revoked_at IS NULL').get(Number(req.params.accountId)).c;
+  if (active >= 5) return res.status(400).json({ error: 'You already have 5 active keys. Revoke one first.' });
+  const key = 'sk_' + crypto.randomBytes(24).toString('hex');
+  const id = db.prepare('INSERT INTO api_keys (account_id, key_hash, last4) VALUES (?, ?, ?)')
+    .run(Number(req.params.accountId), sha(key), key.slice(-4)).lastInsertRowid;
+  res.json({ id: Number(id), key, last4: key.slice(-4) }); // the only time the full key is shown
+});
+
+app.post('/api/business/:accountId/keys/:keyId/revoke', auth, (req, res) => {
+  if (!ownedBusiness(req)) return res.status(404).json({ error: 'Business account not found' });
+  const r = db.prepare("UPDATE api_keys SET revoked_at = datetime('now') WHERE id = ? AND account_id = ? AND revoked_at IS NULL")
+    .run(Number(req.params.keyId), Number(req.params.accountId));
+  if (!r.changes) return res.status(404).json({ error: 'Key not found' });
+  res.json({ ok: true });
+});
+
+app.get('/api/business/:accountId/payments', auth, (req, res) => {
+  if (!ownedBusiness(req)) return res.status(404).json({ error: 'Business account not found' });
+  const rows = db.prepare('SELECT id FROM payments WHERE account_id = ? ORDER BY rowid DESC LIMIT 20').all(Number(req.params.accountId));
+  res.json(rows.map((r) => paymentJson(getPayment(r.id))));
+});
+
 // Optional: also serve the web page from here (http://localhost:3000) if the docs/ folder sits next to server/.
 const siteDir = path.join(__dirname, '..', 'docs');
 if (fs.existsSync(siteDir)) app.use(express.static(siteDir));

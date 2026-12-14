@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accept Buckaroos on your website</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#EEF1E9; --panel:#F8F9F4; --ink:#17294A; --mute:#566579; --line:#CBD3C6; --focus:#2F6FDE;
+    --code-bg:#13213B; --code-ink:#E4EAF2;
+    --display:"Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+    --body:"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root { --paper:#0D1729; --panel:#14233D; --ink:#E7ECE2; --mute:#97A6BC; --line:#27395C; --focus:#8DB4FF; --code-bg:#08101F; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:400 1rem/1.6 var(--body); }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+  header, main { max-width:760px; margin:0 auto; padding-left:16px; padding-right:16px; }
+  header { padding-top:20px; padding-bottom:4px; font:700 1.2rem var(--display); }
+  header a { color:inherit; text-decoration:none; }
+  main { padding-bottom:72px; }
+  h1 { font:700 2rem/1.15 var(--display); margin:24px 0 8px; }
+  h2 { font:700 1.35rem/1.2 var(--display); margin:40px 0 10px; }
+  p { margin:0 0 12px; max-width:68ch; } .muted { color:var(--mute); }
+  a { color:var(--ink); }
+  code { font-family:var(--mono); font-size:.9em; background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:1px 5px; }
+  pre { background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:16px 18px; overflow-x:auto; font:400 .86rem/1.55 var(--mono); margin:12px 0 18px; }
+  pre code { background:none; border:0; padding:0; font-size:inherit; }
+  ol.flow { padding-left:1.3rem; max-width:68ch; } ol.flow li { margin-bottom:8px; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; margin:8px 0 16px; }
+  th { text-align:left; font-weight:500; color:var(--mute); border-bottom:1px solid var(--ink); padding:0 8px 8px 0; }
+  td { padding:9px 8px 9px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .note { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; max-width:68ch; }
+</style>
+</head>
+<body>
+<header><a href="index.html">Spamia National Bank</a></header>
+<main>
+  <h1>Accept Buckaroos on your website</h1>
+  <p>Customers pay your business account from your own site or app. They sign in to Spamia, approve the payment, and the Buckaroos move from their account to yours. Your code never sees their password.</p>
+
+  <h2>How it works</h2>
+  <ol class="flow">
+    <li>Your server asks the bank to start a payment for an amount.</li>
+    <li>The bank gives you a payment link. You send your customer to it.</li>
+    <li>The customer signs in, picks an account and approves.</li>
+    <li>The bank sends them back to your site.</li>
+    <li>Your server asks the bank whether the payment is paid, then ships the order.</li>
+  </ol>
+
+  <h2>1. Get a secret key</h2>
+  <p>Sign in to the bank with the account that owns your business account. Open <strong>Accept payments from your website</strong>, press <strong>Create a secret key</strong> and copy it. It starts with <code>sk_</code> and is shown once.</p>
+  <p class="note"><strong>Keep the key on your server.</strong> Anyone who has it can create payments in your name. Never put it in a web page or an app. If it leaks, revoke it in the same panel and make a new one.</p>
+
+  <h2>2. Start a payment</h2>
+  <p>Send a <code>POST</code> from your server. Write the amount as text, so big numbers stay exact.</p>
+<pre><code>curl <span class="api"></span>/api/v1/payments \
+  -H "Authorization: Bearer sk_your_secret_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "amount": "30.50",
+    "description": "Large pepperoni pizza",
+    "reference": "ORDER-1001",
+    "returnUrl": "https://yourshop.example/thanks?order=1001",
+    "cancelUrl": "https://yourshop.example/cart"
+  }'</code></pre>
+  <table>
+    <tr><th>Field</th><th>What it is</th></tr>
+    <tr><td><code>amount</code></td><td>Required. Text such as <code>"30.50"</code>. At least 0.01, at most 2 decimals.</td></tr>
+    <tr><td><code>description</code></td><td>Required. What the customer is paying for. Shown on the payment page. Up to 140 characters.</td></tr>
+    <tr><td><code>reference</code></td><td>Optional. Your own order number. Up to 100 characters.</td></tr>
+    <tr><td><code>returnUrl</code></td><td>Required. Where the customer goes after paying. Must be <code>https</code> (plain <code>http</code> works for <code>localhost</code> while you test).</td></tr>
+    <tr><td><code>cancelUrl</code></td><td>Optional. Where the customer goes if they cancel. Defaults to <code>returnUrl</code>.</td></tr>
+  </table>
+  <p>The bank answers with <code>201</code> and the payment:</p>
+<pre><code>{
+  "id": "pay_040654b92693736db38a389debbe7b58",
+  "status": "pending",
+  "amount": "30.50",
+  "currency": "Buckaroos",
+  "description": "Large pepperoni pizza",
+  "reference": "ORDER-1001",
+  "business": "Dave Pizza",
+  "payUrl": "https://…/pay.html?id=pay_040654b9…",
+  "expiresAt": "2026-12-14T05:00:31.314Z",
+  "paidAt": null
+}</code></pre>
+
+  <h2>3. Send the customer to <code>payUrl</code></h2>
+  <p>Redirect their browser to <code>payUrl</code>. A payment link works for 30 minutes and can be paid once. When the customer finishes, they come back to your <code>returnUrl</code> with <code>spamia_payment</code> and <code>status</code> added, for example:</p>
+<pre><code>https://yourshop.example/thanks?order=1001&amp;spamia_payment=pay_040654b9…&amp;status=paid</code></pre>
+
+  <h2>4. Check the payment before you ship</h2>
+  <p>Anyone can type that return address into a browser, so <strong>never trust <code>status=paid</code> in the address</strong>. Ask the bank:</p>
+<pre><code>curl <span class="api"></span>/api/v1/payments/pay_040654b92693736db38a389debbe7b58 \
+  -H "Authorization: Bearer sk_your_secret_key"</code></pre>
+  <p>Only treat the order as paid when <code>status</code> is <code>"paid"</code> and <code>amount</code> and <code>reference</code> match your order.</p>
+  <table>
+    <tr><th>Status</th><th>Meaning</th></tr>
+    <tr><td><code>pending</code></td><td>Waiting for the customer.</td></tr>
+    <tr><td><code>paid</code></td><td>The Buckaroos are in your business account. <code>paidAt</code> and <code>transactionId</code> are filled in.</td></tr>
+    <tr><td><code>expired</code></td><td>Not paid within 30 minutes. Start a new payment.</td></tr>
+  </table>
+  <p>To list your latest 50 payments, call <code>GET /api/v1/payments</code>.</p>
+
+  <h2>Errors</h2>
+  <p>Errors come back as <code>{"error": "…"}</code> with a plain-language message.</p>
+  <table>
+    <tr><th>Code</th><th>When</th></tr>
+    <tr><td><code>400</code></td><td>A field is missing or wrong, such as an amount with 3 decimals or a <code>returnUrl</code> that is not https.</td></tr>
+    <tr><td><code>401</code></td><td>The secret key is missing, wrong or revoked.</td></tr>
+    <tr><td><code>404</code></td><td>No payment with that id on your business account.</td></tr>
+    <tr><td><code>429</code></td><td>Too many requests. Slow down and retry.</td></tr>
+  </table>
+
+  <h2>Example in Node.js</h2>
+<pre><code>const API = '<span class="api"></span>';
+const KEY = process.env.SPAMIA_KEY;               // sk_... kept on the server
+
+async function startPayment(order) {
+  const r = await fetch(`${API}/api/v1/payments`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      amount: order.total,                         // "30.50"
+      description: order.title,
+      reference: order.id,
+      returnUrl: `https://yourshop.example/thanks?order=${order.id}`,
+    }),
+  });
+  if (!r.ok) throw new Error((await r.json()).error);
+  return (await r.json());                         // redirect the customer to .payUrl
+}
+
+async function isPaid(paymentId, order) {
+  const r = await fetch(`${API}/api/v1/payments/${paymentId}`, { headers: { Authorization: `Bearer ${KEY}` } });
+  const p = await r.json();
+  return p.status === 'paid' &amp;&amp; p.amount === order.total &amp;&amp; p.reference === order.id;
+}</code></pre>
+
+  <h2>Try it with the demo shop</h2>
+  <p>The project includes <code>examples/demo-shop.js</code>, a tiny pretend shop that uses exactly these steps. The README explains how to run it.</p>
+</main>
+<script src="config.js"></script>
+<script>
+  // Show your own bank address in the examples.
+  const api = (window.SPAMIA_API || location.origin).replace(/\/+$/, '');
+  document.querySelectorAll('.api').forEach((e) => { e.textContent = api; });
+</script>
+</body>
+</html>
